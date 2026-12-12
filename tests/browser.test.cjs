@@ -28,7 +28,9 @@ async function fixture(t, markup = '<div class="js_editor_area"><div contentedit
   await page.setContent(markup);
   if (withLayout) {
     await page.addScriptTag({ path: path.join(__dirname, '../adjust.js') });
-    await page.addScriptTag({ path: path.join(__dirname, '../layout.js') });
+    for (const file of ['materials/catalog.js', 'materials/packs.js', 'layout.js']) {
+      await page.addScriptTag({ path: path.join(__dirname, '..', file) });
+    }
   }
   await page.addScriptTag({ path: path.join(__dirname, '../content.js') });
   await page.addStyleTag({ path: path.join(__dirname, '../styles.css') });
@@ -75,7 +77,7 @@ test('favorites, presets and personal templates persist across articles and can 
     };
   }, version);
   async function boot() {
-    for (const file of ['library.js', 'adjust.js', 'layout.js', 'content.js']) {
+    for (const file of require('../manifest.json').content_scripts.find(entry => entry.css).js) {
       await page.addScriptTag({ path: path.join(__dirname, '..', file) });
     }
     await page.addStyleTag({ path: path.join(__dirname, '../styles.css') });
@@ -98,16 +100,22 @@ test('favorites, presets and personal templates persist across articles and can 
   await switchControl.click();
   const tabs = page.getByRole('navigation', { name: '素材分类' });
   const pickTab = name => tabs.getByRole('button', { name, exact: true }).click();
+  const rail = page.getByRole('navigation', { name: '排版工具导航' });
+  assert.equal(await rail.getByRole('button').count(), 8);
+  await rail.getByRole('button', { name: '个人模板', exact: true }).click();
+  assert.equal(await tabs.getByRole('button', { name: '个人模板', exact: true }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('heading', { name: '公众号图文排版 · 个人模板' }).waitFor();
+  await pickTab('正文');
 
   await page.getByLabel('素材文字').fill('每周设计推荐');
-  await page.getByRole('button', { name: '收藏简洁描边', exact: true }).click();
+  await page.getByRole('button', { name: '收藏三色窗格正文框', exact: true }).click();
   await pickTab('背景');
-  await page.getByRole('button', { name: '收藏方格 #faf7f0', exact: true }).click();
+  await page.getByRole('button', { name: '收藏斜交细线底纹', exact: true }).click();
   await pickTab('栏目预设');
   await page.getByLabel('预设名称').fill('每周推荐');
   await page.getByLabel('正文字号').fill('19');
-  await page.getByLabel('文章背景').selectOption({ label: '方格 #faf7f0' });
-  await page.getByRole('checkbox', { name: '正文 · 简洁描边' }).check();
+  await page.getByLabel('文章背景').selectOption({ label: '斜交细线底纹' });
+  await page.getByRole('checkbox', { name: '正文 · 三色窗格正文框' }).check();
   await page.getByRole('button', { name: '保存预设', exact: true }).click();
   await page.getByRole('button', { name: '应用排版', exact: true }).waitFor();
 
@@ -126,7 +134,7 @@ test('favorites, presets and personal templates persist across articles and can 
     paragraph.closest('[contenteditable]').focus();
     document.getSelection().collapse(paragraph.firstChild, 0);
   });
-  await page.getByRole('button', { name: '插入简洁描边' }).click();
+  await page.getByRole('button', { name: '插入三色窗格正文框' }).click();
   assert.match(await editor.innerText(), /每周设计推荐/);
   await editor.locator('h2').evaluate(node => {
     node.style.display = 'flex';
@@ -161,6 +169,10 @@ test('favorites, presets and personal templates persist across articles and can 
   assert.match(await page.evaluate(() => window.copiedText), /每周设计推荐/);
   assert.equal(await editor.innerHTML(), originalHtml);
   assert.equal(dialogs.length, dialogCount);
+  await pickTab('分割');
+  await page.getByRole('button', { name: '收藏跳跃三点', exact: true }).click();
+  await pickTab('我的收藏');
+  await page.locator('.oclaw-library-item').filter({hasText:'跳跃三点'}).locator('img').evaluate(img => img.decode());
   await pickTab('分割');
   await page.getByRole('button', { name: '自定义 GIF', exact: true }).click();
   await page.getByLabel('GIF 图片地址').fill('https://mp.weixin.qq.com/example.gif');
@@ -204,20 +216,15 @@ test('favorites, presets and personal templates persist across articles and can 
   await page.getByRole('button', { name: '动态', exact: true }).click();
   assert.equal(await page.getByLabel('GIF 图片地址').isVisible(), false);
   assert.equal(await page.getByRole('button', { name: 'GIF 图片分割线', exact: true }).count(), 0);
-  const rainbow = page.getByRole('button', { name: '彩虹流光', exact: true });
-  const bundled = 'https://mp.weixin.qq.com/mock-extension/assets/gif-dividers/rainbow.gif';
-  const originalGif = readFileSync(path.join(__dirname, '../assets/gif-dividers/rainbow.gif'));
-  await page.route(bundled, route => route.fulfill({ contentType: 'image/gif', body: originalGif }));
-  assert.equal(await rainbow.locator('img').getAttribute('src'), bundled);
-  const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: '下载 GIF · 彩虹流光', exact: true }).click();
-  const download = await downloadEvent;
-  assert.equal(download.suggestedFilename(), 'rainbow.gif');
-  assert.deepEqual(readFileSync(await download.path()), originalGif);
-  await page.getByRole('button', { name: '收藏彩虹流光', exact: true }).click();
-  await page.getByRole('button', { name: '收藏彩虹流光', exact: true }).getByText('已收藏').waitFor();
+  assert.equal(await page.getByRole('button', { name: '彩虹流光', exact: true }).count(), 0);
+  await page.evaluate(() => window.chrome.storage.local.set({
+    'favorite:legacy-gif': { name: '彩虹流光', group: '分割', html: '<section><img src="https://upload.wikimedia.org/wikipedia/commons/5/5c/Animated_rainbow_rule.gif"></section>' }
+  }));
   await pickTab('我的收藏');
   const builtInFavorite = page.locator('.oclaw-library-item').filter({ hasText: '彩虹流光' });
+  await page.getByRole('searchbox').fill('不存在的收藏');
+  assert.equal(await builtInFavorite.isVisible(), false);
+  await page.getByRole('searchbox').fill('彩虹');
   await builtInFavorite.getByRole('button', { name: '复制素材' }).click();
   await page.waitForFunction(() => window.copiedTemplate.includes('Animated_rainbow_rule.gif'));
   assert.match(await page.evaluate(() => window.copiedTemplate), /https:\/\/upload\.wikimedia\.org\//);
@@ -230,6 +237,7 @@ test('favorites, presets and personal templates persist across articles and can 
   await editor.getByAltText('正文 GIF').dispatchEvent('click');
   await page.getByRole('button', { name: '收藏为分割线', exact: true }).click();
   await page.getByText('已收藏，可在「我的收藏」中复制使用。').waitFor();
+  await pickTab('我的收藏');
   const articleGif = page.locator('.oclaw-favorites .oclaw-library-item').filter({ hasText: '正文 GIF' });
   await articleGif.getByRole('button', { name: '复制素材' }).click();
   await page.waitForFunction(() => window.copiedTemplate.includes('article.gif?wx_fmt=gif'));
@@ -246,11 +254,24 @@ test('layout panel inserts body, guide and divider, and applies, clears and rest
   const card = (name) => page.locator('.oclaw-layout-gallery').getByRole('button', { name, exact: true });
   const dockSwitch = page.getByRole('switch', { name: '显示排版面板' });
   const dock = page.getByRole('region', { name: 'snkwz排版工具' });
-  await card('简洁描边').evaluate(button => { window.previousGalleryCard = button; });
+  await page.getByRole('button', { name: '展开面板', exact: true }).click();
+  const columns = () => page.locator('.oclaw-layout-gallery').evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length);
+  assert.equal(await columns(), 1);
+  const wide = await card('三色窗格正文框').boundingBox();
+  await page.getByRole('button', { name: '缩小面板', exact: true }).click();
+  assert.equal(await columns(), 1);
+  const compact = await card('三色窗格正文框').boundingBox();
+  assert.ok(wide.width > compact.width);
   await page.getByLabel('素材文字').fill('复用预览卡片');
-  const bodyPreview = card('简洁描边').locator('.oclaw-layout-preview');
+  const bodyPreview = card('三色窗格正文框').locator('.oclaw-layout-preview');
   await bodyPreview.getByText('复用预览卡片').waitFor();
-  assert.equal(await card('简洁描边').evaluate(button => button === window.previousGalleryCard), true);
+  const shortHeight = (await bodyPreview.boundingBox()).height;
+  const copy = page.getByLabel('素材文字');
+  const longCopy = Array.from({ length: 7 }, () => '当正文足够长时，预览应该保留每一行。').join('\n');
+  await copy.fill(longCopy);
+  await bodyPreview.locator('br').last().waitFor({ state: 'attached' });
+  assert.ok((await bodyPreview.boundingBox()).height > shortHeight + 70);
+  assert.equal(await bodyPreview.evaluate(node => getComputedStyle(node).overflow), 'visible');
   await page.getByLabel('素材文字').fill('');
   assert.equal(await dockSwitch.getAttribute('aria-checked'), 'true');
   await dockSwitch.click();
@@ -268,23 +289,28 @@ test('layout panel inserts body, guide and divider, and applies, clears and rest
   };
 
   await moveCaret(1);
-  await page.getByRole('searchbox').fill('简洁描边');
+  await page.getByRole('searchbox').fill('三色窗格正文框');
   await page.getByLabel('素材文字').fill('正文示例');
-  await card('简洁描边').click();
+  await card('三色窗格正文框').click();
   assert.match(await editor.innerHTML(), /原.*正文示例.*正文/s);
 
   assert.equal(await dock.isVisible(), true);
   await moveCaret(0);
   await tab('引导').click();
   await page.getByLabel('素材文字').fill('欢迎关注');
-  await card('关注公众号').click();
+  await card('延伸阅读引导卡').click();
   assert.match(await editor.innerText(), /欢迎关注/);
 
   await moveCaret(0);
   await tab('分割').click();
-  await card('细实线').click();
-  assert.equal(await editor.locator('p[style*="border-bottom"]').count(), 1);
-
+  assert.equal(await card('细实线').count(), 0);
+  const motions = page.locator('[data-material-id^="gif-"] img');
+  assert.equal(await motions.count(), 6);
+  await motions.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+  await card('跳跃三点').click();
+  assert.equal(await editor.locator('img[src^="data:image/gif"]').count(), 1);
+  await editor.locator('img[src^="data:image/gif"]').evaluate(img => img.closest('section').remove());
+  await moveCaret(0);
   await page.getByRole('button', { name: '自定义 GIF', exact: true }).click();
   await card('GIF 图片分割线').click();
   assert.match(await page.getByRole('status').innerText(), /自定义 GIF 需要图片直链/);
@@ -300,8 +326,8 @@ test('layout panel inserts body, guide and divider, and applies, clears and rest
   await image.dispatchEvent('click');
   const pictureTools = page.getByRole('region', { name: '图片调整' });
   assert.equal(await pictureTools.getByRole('button', { name: '本地图片生成 PNG' }).count(), 0);
-  await pictureTools.getByLabel('圆角').fill('18');
-  await pictureTools.getByLabel('阴影').fill('40');
+  await pictureTools.getByRole('spinbutton', { name: /圆角/ }).fill('18');
+  await pictureTools.getByRole('spinbutton', { name: /阴影/ }).fill('40');
   await pictureTools.getByRole('button', { name: '应用到图片' }).click();
   assert.equal(await image.evaluate(node => node.style.borderRadius), '18px');
   assert.match(await image.evaluate(node => node.style.boxShadow), /rgba\(0, 0, 0, 0\.2\)/);
@@ -326,8 +352,8 @@ test('layout panel inserts body, guide and divider, and applies, clears and rest
   });
   await page.addScriptTag({ path: path.join(__dirname, '../image-bridge.js') });
   await image.dispatchEvent('click');
-  await pictureTools.getByLabel('圆角').fill('24');
-  await pictureTools.getByLabel('阴影').fill('50');
+  await pictureTools.getByRole('spinbutton', { name: /圆角/ }).fill('24');
+  await pictureTools.getByRole('spinbutton', { name: /阴影/ }).fill('50');
   await pictureTools.getByRole('button', { name: '应用到图片' }).click();
   await pictureTools.getByText('圆角和阴影已应用', { exact: false }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.imageApiCalls), ['mp_editor_set_selection', 'mp_editor_insert_html']);
@@ -335,12 +361,12 @@ test('layout panel inserts body, guide and divider, and applies, clears and rest
   assert.equal(await image.evaluate(node => node.style.borderRadius), '24px');
   assert.match(await image.evaluate(node => node.style.boxShadow), /rgb\(120, 120, 120\).*0\.5em/);
   assert.equal(await image.evaluate(node => node.parentElement.style.padding), '0.5em');
-  assert.equal(await pictureTools.getByLabel('阴影').inputValue(), '50');
+  assert.equal(await pictureTools.getByRole('spinbutton', { name: /阴影/ }).inputValue(), '50');
   assert.equal(await image.getAttribute('src'), gif);
 
   await tab('背景').click();
   const original = await editor.innerHTML();
-  await card('方格 #faf7f0').click();
+  await card('斜交细线底纹').click();
   const background = editor.locator('[data-oclaw-personal-background]');
   assert.match(await background.getAttribute('style'), /linear-gradient/);
   assert.equal(await background.innerHTML(), original);
@@ -356,7 +382,7 @@ test('layout panel inserts body, guide and divider, and applies, clears and rest
   assert.match(await page.getByLabel('待导入的 HTML 源码').inputValue(), /欢迎关注/);
 });
 
-test('decorated body frames insert editable paragraphs with the chosen border color', async (t) => {
+test('curated layouts remain editable and support material adjustments', async (t) => {
   const page = await fixture(t, undefined, true);
   page.setDefaultTimeout(5000);
   const editor = page.locator('[contenteditable]');
@@ -366,61 +392,47 @@ test('decorated body frames insert editable paragraphs with the chosen border co
   });
   await page.locator('.oclaw-layout-fields input[type=color]').fill('#b53c52');
   await page.getByLabel('素材文字').fill('第一段 <示例>\n第二段');
-  const frames = [
-    ['双引号细框', '“'],
-    ['双色角标框', '▮'],
-    ['彩色加号框', '+'],
-    ['折角信笺', '◢'],
-    ['双角线框', '┏'],
-    ['票券虚线框', '✂'],
-    ['圆点便签', '●'],
-    ['斜线角标框', '╱'],
-    ['星标细框', '✦'],
-    ['格纹手记', '▦'],
-    ['双线语录', '❝'],
-    ['圆章引号', '❞'],
-    ['上下引号框', '“'],
-    ['书签摘录', '▾'],
-    ['短轴引用', '━']
-  ];
+  const names = ['三色窗格正文框', '图标核对清单框'];
   const sections = editor.locator(':scope > section');
-  for (const [index, [name, decoration]] of frames.entries()) {
+  for (const [index, name] of names.entries()) {
     await page.getByRole('searchbox').fill(name);
     await page.getByRole('button', { name, exact: true }).click();
-    assert.equal(await sections.count(), index + 1);
     const inserted = sections.last();
-    assert.equal(await inserted.evaluate(node => node.style.borderLeftColor || node.style.borderTopColor), 'rgb(181, 60, 82)');
-    const mark = await inserted.locator('[aria-hidden="true"]').first().textContent();
-    assert.equal(mark[0], decoration);
-    assert.deepEqual(await inserted.locator('p').allTextContents(), ['第一段 <示例>', '第二段']);
+    assert.equal(await sections.count(), index + 1);
+    assert.equal(await inserted.evaluate((node, first) => first ? node.querySelector('div > span:last-child').style.backgroundColor : node.style.color, index === 0), 'rgb(181, 60, 82)');
+    assert.match(await inserted.innerHTML(), /第一段 &lt;示例&gt;<br>第二段/);
   }
   const material = sections.last();
   const adjustments = page.getByRole('region', { name: '样式调整' });
   const action = name => adjustments.getByRole('button', { name, exact: true });
-  assert.match(await adjustments.innerText(), /短轴引用/);
+  assert.match(await adjustments.innerText(), /图标核对清单框/);
   await adjustments.locator('[data-color="color"]').fill('#176448');
-  assert.equal(await material.evaluate(node => node.style.borderLeftColor), 'rgb(23, 100, 72)');
+  assert.equal(await material.evaluate(node => node.style.color), 'rgb(23, 100, 72)');
   await action('增加边距').click();
   await action('增加边距').click();
-  assert.equal(await material.evaluate(node => node.style.marginTop), '24px');
+  assert.equal(await material.evaluate(node => node.style.marginTop), '8px');
   await action('前加空行').click();
   assert.equal(await material.evaluate(node => node.previousElementSibling.innerHTML), '<br>');
+  await action('下载 PNG').click();
+  await page.getByRole('status').getByText(/SVG 的素材暂不支持转为 PNG/).waitFor();
+  await sections.first().locator('p').first().dispatchEvent('click');
   const download = page.waitForEvent('download');
   await action('下载 PNG').click();
-  assert.equal((await download).suggestedFilename(), '短轴引用.png');
+  assert.equal((await download).suggestedFilename(), '三色窗格正文框.png');
+  await material.locator('p').last().dispatchEvent('click');
   await action('复制一份').click();
-  assert.equal(await sections.count(), frames.length + 1);
+  assert.equal(await sections.count(), names.length + 1);
   await action('清除样式').click();
-  assert.equal(await sections.nth(frames.length - 1).getAttribute('style'), null);
-  assert.deepEqual(await sections.nth(frames.length - 1).locator('p').allTextContents(), ['第一段 <示例>', '第二段']);
+  assert.equal(await sections.nth(names.length - 1).getAttribute('style'), null);
+  assert.match(await sections.nth(names.length - 1).innerHTML(), /第一段 &lt;示例&gt;<br>第二段/);
   await sections.first().locator('p').first().dispatchEvent('click');
-  assert.match(await adjustments.innerText(), /双引号细框/);
+  assert.match(await adjustments.innerText(), /三色窗格正文框/);
   await action('下移').click();
-  assert.equal(await sections.nth(1).getAttribute('data-oclaw-layout-material'), '双引号细框');
+  assert.equal(await editor.locator('[data-oclaw-layout-material="三色窗格正文框"]').evaluate(node => node.previousElementSibling.innerHTML), '<br>');
   await action('删除素材').click();
-  assert.equal(await editor.locator('[data-oclaw-layout-material="双引号细框"]').count(), 0);
+  assert.equal(await editor.locator('[data-oclaw-layout-material="三色窗格正文框"]').count(), 0);
   await page.getByRole('button', { name: '恢复操作前正文' }).click();
-  assert.equal(await editor.locator('[data-oclaw-layout-material="双引号细框"]').count(), 1);
+  assert.equal(await editor.locator('[data-oclaw-layout-material="三色窗格正文框"]').count(), 1);
 });
 
 async function apply(page, html, insert = false) {

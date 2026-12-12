@@ -135,6 +135,11 @@
     return null;
   }
 
+  // Only bundled GIF bytes are trusted. Imported data URLs stay blocked.
+  const dividerSources = new Set((globalThis.WechatMaterialCatalog?.records || [])
+    .filter(item => item.id.startsWith("gif-"))
+    .map(item => item.html.match(/src="(data:image\/gif;base64,[A-Za-z0-9+/=]+)"/)?.[1]).filter(Boolean));
+
   function sanitizeHtml(rawHtml) {
     const parser = new DOMParser();
     const doc = parser.parseFromString(rawHtml, "text/html");
@@ -160,7 +165,7 @@
       for (const attr of [...el.attributes]) {
         const name = attr.name.toLowerCase();
         if (name.startsWith("on") || name === "srcdoc" || name === "srcset" ||
-            (["href", "xlink:href", "src", "action", "formaction", "poster", "background"].includes(name) && !safeUrl(attr.value))) {
+            (["href", "xlink:href", "src", "action", "formaction", "poster", "background"].includes(name) && !(name === "src" && el.localName === "img" && dividerSources.has(attr.value)) && !safeUrl(attr.value))) {
           el.removeAttribute(attr.name);
           warn("已移除事件、危险链接或不支持的资源属性。");
         }
@@ -177,7 +182,9 @@
       }
       if (el.localName === "img" && el.hasAttribute("src")) {
         const url = new URL(el.getAttribute("src"), "https://mp.weixin.qq.com/");
-        if (!/(^|\.)(qpic\.cn|qlogo\.cn|weixin\.qq\.com)$/.test(url.hostname)) {
+        if (dividerSources.has(url.href)) {
+          warn("内置动图需核对微信保存效果。如未显示，请通过公众号图片入口上传 assets/dividers 下对应 GIF。");
+        } else if (!/(^|\.)(qpic\.cn|qlogo\.cn|weixin\.qq\.com)$/.test(url.hostname)) {
           warn("包含非微信图片地址；显示不代表已上传，请在微信中检查图片保存结果。");
         }
       }
@@ -274,6 +281,7 @@
       : gray ? Math.max(1, Math.round((1 - Number(gray[1]) / 240) * 100))
       : shadow && shadow !== "none" ? 30 : 0;
     adjustmentPanel?.showImage?.(node && {
+      previewUrl: node.currentSrc || node.src || node.getAttribute("data-src"),
       radius: parseFloat(node.style.borderRadius) || 0,
       shadow: level
     });

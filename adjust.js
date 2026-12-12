@@ -47,7 +47,7 @@
     }
   }
 
-  function mount({ panel, adjustMaterial, adjustImage, favoriteImage, message }) {
+  function mount({ panel, imagePage, adjustMaterial, adjustImage, favoriteImage, message }) {
     const controls = document.createElement("section");
     controls.className = "oclaw-adjustment";
     controls.hidden = true;
@@ -79,29 +79,31 @@
       </div>`;
     panel.querySelector(".oclaw-title").after(controls);
     const imageControls = document.createElement("section");
-    imageControls.className = "oclaw-adjustment";
-    imageControls.hidden = true;
+    imageControls.className = "oclaw-adjustment oclaw-image-panel";
     imageControls.setAttribute("aria-label", "图片调整");
     imageControls.innerHTML = `
-      <strong>图片调整</strong>
-      <form class="oclaw-adjustment-row oclaw-image-controls">
-        <label>圆角 <input type="number" name="radius" min="0" max="200" value="0" required> px</label>
-        <label>阴影 <input type="number" name="shadow" min="0" max="100" value="0" required></label>
-        <button type="submit">应用到图片</button>
-        <button type="button" data-favorite-image disabled>收藏为分割线</button>
-      </form>
-      <p class="oclaw-image-status" aria-live="polite"></p>`;
-    controls.before(imageControls);
-    const openImages = document.createElement("button");
-    openImages.type = "button";
-    openImages.className = "oclaw-open-image-tools";
-    openImages.textContent = "图片调整";
-    imageControls.before(openImages);
-    openImages.addEventListener("click", () => {
-      imageControls.hidden = !imageControls.hidden;
-    });
+      <div class="oclaw-image-stage">
+        <strong>图片预览</strong>
+        <div class="oclaw-image-preview"><span>请选择正文中的图片</span><img alt="" hidden></div>
+      </div>
+      <div class="oclaw-image-editor">
+        <strong>图片调整</strong>
+        <form class="oclaw-image-controls">
+          <div class="oclaw-image-field"><label>圆角 <input type="number" name="radius" min="0" max="200" value="0" required disabled> px</label><input type="range" min="0" max="200" value="0" aria-label="圆角滑块" disabled></div>
+          <div class="oclaw-image-field"><label>阴影 <input type="number" name="shadow" min="0" max="100" value="0" required disabled></label><input type="range" min="0" max="100" value="0" aria-label="阴影滑块" disabled></div>
+          <div class="oclaw-adjustment-row">
+            <button type="button" data-favorite-image disabled>收藏为分割线</button>
+            <button type="submit" class="oclaw-ui-primary" disabled>应用到图片</button>
+          </div>
+        </form>
+        <p class="oclaw-image-status" aria-live="polite"></p>
+      </div>`;
+    imagePage.append(imageControls);
     const imageForm = imageControls.querySelector("form");
     const { radius, shadow } = imageForm.elements;
+    const sliders = [...imageForm.querySelectorAll('input[type="range"]')];
+    const previewPhoto = imageControls.querySelector("img");
+    const previewHint = imageControls.querySelector(".oclaw-image-preview span");
     const saveImage = imageForm.querySelector("[data-favorite-image]");
     saveImage.addEventListener("click", favoriteImage);
     const imageStatus = imageControls.querySelector(".oclaw-image-status");
@@ -110,6 +112,16 @@
       imageStatus.classList.toggle("error", error);
     }
     const imageSettings = () => ({ radius: radius.valueAsNumber, shadow: shadow.valueAsNumber });
+    function updateImagePreview() {
+      const settings = imageSettings();
+      previewPhoto.style.borderRadius = `${settings.radius || 0}px`;
+      previewPhoto.style.boxShadow = settings.shadow ? `0 4px ${Math.ceil(settings.shadow / 4)}px rgba(0,0,0,${settings.shadow / 200})` : "";
+    }
+    [radius, shadow].forEach((input, index) => {
+      const slider = sliders[index];
+      slider.addEventListener("input", () => { input.value = slider.value; updateImagePreview(); });
+      input.addEventListener("input", () => { slider.value = input.value; updateImagePreview(); });
+    });
     imageForm.addEventListener("submit", (event) => {
       event.preventDefault();
       adjustImage(imageSettings());
@@ -126,12 +138,19 @@
 
     return {
       showImage(settings) {
-        imageControls.hidden = !settings;
-        saveImage.disabled = !settings;
+        for (const control of imageForm.elements) control.disabled = !settings;
         showImageStatus("");
-        if (!settings) return;
-        radius.value = Math.min(200, Math.round(settings.radius));
-        shadow.value = settings.shadow;
+        previewPhoto.hidden = !settings?.previewUrl;
+        previewHint.hidden = !previewPhoto.hidden;
+        if (settings?.previewUrl) previewPhoto.src = settings.previewUrl;
+        else previewPhoto.removeAttribute("src");
+        if (settings) {
+          radius.value = Math.min(200, Math.round(settings.radius));
+          shadow.value = settings.shadow;
+          sliders[0].value = radius.value;
+          sliders[1].value = shadow.value;
+          updateImagePreview();
+        }
       },
       imageStatus: showImageStatus,
       show(material) {

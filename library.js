@@ -63,6 +63,7 @@
     let loading;
     let editing = null;
     let editedAssets = [];
+    let keyword = "";
     const dirty = new Set([favoritePrefix, presetPrefix, templatePrefix]);
     const templateCards = new Map();
     const thumbnailData = new WeakMap();
@@ -161,7 +162,8 @@
       const favoriteItems = byPrefix(favoritePrefix).map(([key, asset]) => {
         const item = listEntry(asset.group + " · " + asset.name);
         const swatch = preview(asset);
-        item.append(swatch, button(asset.group === "背景" ? "应用背景" : "插入正文", () => use(asset)));
+        item.prepend(swatch);
+        item.append(button(asset.group === "背景" ? "应用背景" : "插入正文", () => use(asset)));
         if (asset.html) item.append(button("复制素材", () => copyRichText(asset.html, "素材")));
         item.append(button("删除收藏", () => save(key, null)));
         return item;
@@ -193,6 +195,15 @@
       if (!favorites.hidden && dirty.delete(favoritePrefix)) renderFavorites();
       if (!presets.hidden && dirty.delete(presetPrefix)) renderPresets();
       if (!templates.hidden && dirty.delete(templatePrefix)) renderTemplates();
+      filterCards();
+    }
+
+    function filterCards() {
+      for (const list of [favorites, presetList, templateGrid]) {
+        for (const item of list.querySelectorAll(".oclaw-library-item")) {
+          item.hidden = !item.querySelector("strong").textContent.toLowerCase().includes(keyword);
+        }
+      }
     }
 
     function closePreview() {
@@ -336,6 +347,10 @@
 
     return {
       favorite,
+      filter(value) {
+        keyword = value.trim().toLowerCase();
+        filterCards();
+      },
       show(tab) {
         favorites.hidden = tab !== "我的收藏";
         presets.hidden = tab !== "栏目预设";

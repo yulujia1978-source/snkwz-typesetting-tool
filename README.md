@@ -4,6 +4,20 @@
 
 基于 [WeChat MP HTML Source Helper](https://github.com/shyboy/wechat-mp-html-source-helper) 开发。
 
+## v0.6.4 素材库
+
+共 30 款内置素材，包括 22 款正文、1 款引导、6 款动态分割线和 1 款背景。
+
+在「分割 → 动态」点选透明 GIF，动图颜色固定。草稿重开后如动图丢失，请用微信图片入口上传 assets/dividers 中的对应文件。
+
+- 在正文、引导、分割和背景页可按分类、设计风格和关键词筛选。每页最多渲染 24 张卡片。
+- 素材区采用全宽单列，卡片随正文增高。留空素材文字时，简短文案只在预览区显示，插入仍采用素材原有示例文字。
+- 点击素材即可插入或应用到正文，也可用原有入口收藏。调整配色前，卡片使用各自的默认色。
+- 展开 **素材包管理**，可导入 JSON、导出内置素材或本地素材，或将当前正文保存为自定义素材。
+- 已有收藏、自定义素材、栏目预设和个人模板沿用原存储。内置素材使用内联 HTML 和 SVG。外链 GIF、用户粘贴的外链及微信后台本身仍依赖网络。
+
+[素材统计与格式](./materials/README.md) · [来源与授权](./docs/MATERIAL_SOURCES.md) · [测试报告](./docs/TEST_REPORT.md) · [更新记录](./CHANGELOG.md)
+
 ## 自用版
 
 在 Chrome 的扩展管理页加载本目录，或重新加载已安装的自用版扩展。刷新公众号图文编辑页后，点击左侧 **排版工具** 开关或正文工具栏中的 **排版工具**。展开期间可以继续编辑正文，关闭开关即可收起素材面板。
@@ -11,7 +25,7 @@
 左侧开关旁显示当前扩展版本，直接读取 manifest.json。
 
 - **正文、引导、分割**支持按分类或关键词查找素材，并修改配色和文字。在正文定位光标，再点击面板中的素材预览。
-- **分割 → 动态**可插入、收藏或下载内置 GIF。直接插入使用原站的图片链接，发布时可下载原 GIF，再通过公众号图片入口上传。 [GIF 素材出处与授权](./assets/gif-dividers/README.md)
+- **分割 → 自定义 GIF**支持通过 HTTPS 图片直链插入和收藏。也可选中正文中的 GIF，点击「收藏为分割线」。
 - **背景**可为整篇正文应用预设或自定义颜色与 HTTPS 图片，也可以清除工具添加的背景。
 - **我的收藏**保存素材当前的文字、配色和链接，支持重复使用和删除。
 - 点选已插入的素材可打开**样式调整**，重新配色、设底色、调边距、加空行、移动、复制、收藏或清除样式。文字样式可下载为 PNG，再通过公众号图片入口上传。
@@ -161,7 +175,7 @@ SVG 和包含块级结构的 HTML 插入到段落文字中间时，会拆开该�
 - 微信公众号后台会再次清洗标签、属性和样式，最终结果可能与原始 HTML 不一致
 - 工具栏 DOM 结构如果发生变化，按钮可能无法插入原位置；此时会回退到悬浮按钮
 - 扩展仅在 `https://mp.weixin.qq.com/*` 范围内生效
-- 当前版本不提供持久历史记录、模板管理或导出功能
+- 正文恢复备份仅保存在当前页面，刷新后失效
 - 无法唯一识别正文或识别到隐藏编辑区时拒绝写入
 - 当前测试覆盖 Chromium 中的模拟编辑页，未完成真实微信公众号账号下的保存、重新打开及 iOS/Android 预览验收
 
@@ -196,7 +210,7 @@ SVG 和包含块级结构的 HTML 插入到段落文字中间时，会拆开该�
 
 ```powershell
 npm install --no-save --package-lock=false playwright-core esbuild prosemirror-model prosemirror-state prosemirror-view
-node --test tests/browser.test.cjs
+node --test tests/browser.test.cjs tests/materials.test.cjs
 ```
 
 也可通过 `PLAYWRIGHT_MODULE` 指向已安装的 Playwright 模块目录，`CHROME_PATH` 指向 Chromium/Chrome 可执行文件，复用现有环境。`ESBUILD_MODULE` 可指定已有 esbuild 模块目录，`PROSEMIRROR_PROJECT` 可指定已安装 ProseMirror 的项目目录。以上依赖仅用于开发测试，不随扩展加载。

@@ -6,9 +6,15 @@ A Chrome extension for formatting articles in the WeChat Official Accounts edito
 
 Based on [WeChat MP HTML Source Helper](https://github.com/shyboy/wechat-mp-html-source-helper).
 
+## v0.6.4 Material Library
+
+The library includes 22 article blocks, one call to action, six animated GIF dividers and one background. If WeChat strips an embedded GIF, upload its file from assets/dividers. The gallery uses full-width cards in a single column at every sidebar width. Cards grow with their content, and the short preview copy leaves the default insertion text intact. Existing favorites, custom materials, presets, and templates remain available.
+
+Open **素材包管理** (Material Packs) to import or export JSON packs or save the current article body as a reusable layout. The new catalog works offline. Legacy GIF links and the WeChat editor itself require network access. [Catalog guide](./materials/README.md) · [Sources and licenses](./docs/MATERIAL_SOURCES.md) · [Test report](./docs/TEST_REPORT.md) · [Changelog](./CHANGELOG.md)
+
 ## Features
 
-- **Layout library** — Browse or search text blocks, calls to action, and dividers. Customize text and colors, then insert a layout at the cursor. Under **分割 → 动态** (Dividers → Animated), insert built-in GIFs by URL or download the original files and upload them through WeChat. Custom GIF dividers support HTTPS image URLs. [GIF credits and licenses](./assets/gif-dividers/README.md)
+- **Layout library** — Browse or search text blocks, calls to action, and dividers. Customize text and colors, then insert a layout at the cursor. Under **分割 → 自定义 GIF** (Dividers → Custom GIF), insert and save GIFs using HTTPS image URLs.
 - **Article backgrounds** — Apply a preset, a custom color, or an HTTPS image to the article body.
 - **Favorites** — Save layouts with their text, colors, and links. Insert a favorite directly or copy it and paste it into the editor.
 - **Style adjustments** — Select an inserted layout to recolor it, adjust spacing, move it, duplicate it, or clear its styling. You can also export text styles as PNGs and adjust the corner radius and shadow of images in the article.
@@ -57,7 +63,7 @@ Run the browser tests with Node.js 20 or later and Chrome installed.
 
 ```powershell
 npm install --no-save --package-lock=false playwright-core esbuild prosemirror-model prosemirror-state prosemirror-view
-node --test tests/browser.test.cjs
+node --test tests/browser.test.cjs tests/materials.test.cjs
 ```
 
 To use existing installations, set `CHROME_PATH` to the browser executable, `PLAYWRIGHT_MODULE` or `ESBUILD_MODULE` to the corresponding module directory, or `PROSEMIRROR_PROJECT` to a directory with the ProseMirror dependencies.
